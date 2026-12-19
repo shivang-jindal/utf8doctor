@@ -1,0 +1,36 @@
+{
+  "name": "utf8doctor",
+  "version": "0.1.0",
+  "description": "Diagnose and repair garbled text: encoding detection, mojibake detection, invalid UTF-8 byte offsets, safe conversion.",
+  "type": "module",
+  "bin": {
+    "utf8doctor": "src/cli.ts"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test test/*.test.ts"
+  },
+  "keywords": [
+    "utf-8",
+    "encoding",
+    "mojibake",
+    "windows-1252",
+    "latin-1",
+    "text",
+    "cli"
+  ],
+  "author": "Shivang Jindal",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shivang-jindal/utf8doctor.git"
+  }
+}
