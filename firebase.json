@@ -1,0 +1,7 @@
+﻿{
+  "hosting": {
+    "target": "utf8doctor",
+    "public": "site",
+    "ignore": ["firebase.json", "**/.*"]
+  }
+}

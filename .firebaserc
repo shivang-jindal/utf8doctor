@@ -1,0 +1,9 @@
+﻿{
+  "targets": {
+    "nexhub-github": {
+      "hosting": {
+        "utf8doctor": ["utf8doctor"]
+      }
+    }
+  }
+}
