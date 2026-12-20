@@ -35,6 +35,38 @@ function utf8(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
+test("cli --detect prints only the encoding and confidence", async () => {
+  const { io, out } = fakeIO({ "a.txt": utf8("hello") });
+  assert.equal(await main(["a.txt", "--detect"], io), 0);
+  assert.equal(out.join(""), "a.txt: utf-8 (certain)\n");
+});
+
+test("cli --detect names a windows-1252 guess", async () => {
+  const { io, out } = fakeIO({ "a.txt": Uint8Array.from([0x93, 0x68, 0x69, 0x94]) });
+  assert.equal(await main(["a.txt", "--detect"], io), 1);
+  assert.match(out.join(""), /a\.txt: windows-1252 \(likely\)/);
+});
+
+test("cli --detect --json prints only the detection", async () => {
+  const { io, out } = fakeIO({ "a.txt": utf8("hello") });
+  assert.equal(await main(["a.txt", "--detect", "--json"], io), 0);
+  assert.deepEqual(JSON.parse(out.join("")), { file: "a.txt", encoding: "utf-8", confidence: "certain" });
+});
+
+test("cli rejects --detect with --fix or --html", async () => {
+  const { io, err } = fakeIO({ "a.txt": utf8("hi") });
+  assert.equal(await main(["a.txt", "--detect", "--fix"], io), 2);
+  assert.match(err.join(""), /--detect and --fix/);
+  assert.equal(await main(["a.txt", "--detect", "--html", "r.html"], io), 2);
+  assert.match(err.join(""), /--detect and --html/);
+});
+
+test("cli --help mentions --detect", async () => {
+  const { io, out } = fakeIO({});
+  await main(["--help"], io);
+  assert.match(out.join(""), /--detect/);
+});
+
 test("cli prints a text report with encoding details", async () => {
   const { io, out } = fakeIO({ "a.txt": utf8("hello") });
   const code = await main(["a.txt"], io);

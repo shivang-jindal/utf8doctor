@@ -6,9 +6,43 @@ A zero-dependency encoding doctor for Node 24. Point it at a file and it tells y
 
 No build step, no install step, no telemetry: the source is TypeScript that Node 24 runs directly.
 
-## Why
+## What it solves
 
-"Ã©" instead of "é", "â€™" instead of an apostrophe, a stray "Â " before every space: this is what happens when bytes are decoded with the wrong charset, sometimes twice. The usual fix is opening the file in an editor, guessing an encoding from a dropdown, and saving over the original. `utf8doctor` names the problem, shows the exact lines and offsets, and writes a converted copy without ever touching the input file.
+"Ã©" instead of "é", "â€™" instead of an apostrophe, a stray "Â " before every space: bytes decoded with the wrong charset, sometimes twice. The usual fix is opening the file in an editor, guessing an encoding from a dropdown, and saving over the original. `utf8doctor` names the problem, shows the exact lines and offsets, and writes a converted copy without ever touching the input file.
+
+## Before / after
+
+Before - a file full of `cafÃ©` and a mangled apostrophe, no idea which encoding it really is:
+
+```
+$ utf8doctor notes.txt
+utf8doctor: notes.txt
+  size          1.4 KB (1436 bytes)
+  encoding      windows-1252 (likely), no BOM
+  utf-8 valid   no
+  problems
+    - [invalid-utf8] 37 bytes are not valid UTF-8
+    - [mojibake] mojibake markers on 3 line(s): text was likely decoded with the wrong charset
+...
+```
+
+After - the encoding is known and a clean copy is written next to it:
+
+```
+$ utf8doctor notes.txt --fix
+...
+  fix           wrote notes.txt.fixed (utf-8, converted from windows-1252)
+```
+
+The original is never modified; you review `notes.txt.fixed` and move it yourself.
+
+## When to use it
+
+- A text file shows `Ã©`, `â€™`, `Â ` or `ï»¿` and you want to know what happened.
+- `JSON.parse` / a CSV import / a build fails on "invalid UTF-8" and you need the byte offsets.
+- A file came from Windows, Excel, an old database dump or a copy-paste, and the encoding is unknown.
+- You need a shareable report of the damage: `--html report.html`.
+- You want the quick answer only: `--detect` prints just the encoding and confidence.
 
 ## Install
 
@@ -33,12 +67,20 @@ There are no runtime or development dependencies.
 
 ```sh
 utf8doctor <file> [--fix] [--force] [--json]
+utf8doctor <file> --detect [--json]
 ```
 
 Diagnose a file:
 
 ```sh
 node src/cli.ts notes.txt
+```
+
+Just the encoding and confidence:
+
+```sh
+node src/cli.ts notes.txt --detect
+# notes.txt: windows-1252 (likely)
 ```
 
 Machine-readable report:
@@ -70,6 +112,7 @@ node src/cli.ts notes.txt --html -        # to stdout
 
 | Option | Meaning |
 | --- | --- |
+| `--detect` | Print only the detected encoding and its confidence (`file: encoding (confidence)`). With `--json`: `{ file, encoding, confidence }`. |
 | `--fix` | Write a UTF-8 copy to `<file>.fixed`. The original is never modified. |
 | `--force` | With `--fix`, overwrite an existing `<file>.fixed`. |
 | `--json` | Print JSON instead of text. |
@@ -77,7 +120,8 @@ node src/cli.ts notes.txt --html -        # to stdout
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Show the version. |
 
-`--force` without `--fix` is a usage error.
+`--force` without `--fix` is a usage error, and so is `--detect` with `--fix`
+or `--html`.
 
 ## What it detects
 

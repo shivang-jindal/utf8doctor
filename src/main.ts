@@ -19,6 +19,7 @@ export interface ParsedArgs {
   file: string | null;
   json: boolean;
   html: string | null;
+  detect: boolean;
   fix: boolean;
   force: boolean;
   help: boolean;
@@ -29,8 +30,10 @@ export const HELP = `utf8doctor - find out why text is garbled, and fix it safel
 
 Usage:
   utf8doctor <file> [--fix] [--force] [--json | --html <report.html>]
+  utf8doctor <file> --detect [--json]
 
 Options:
+  --detect   Print only the detected encoding and its confidence.
   --fix      Write a UTF-8 copy next to the input as <file>.fixed.
              The original file is never modified.
   --force    With --fix, overwrite an existing <file>.fixed.
@@ -57,6 +60,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     file: null,
     json: false,
     html: null,
+    detect: false,
     fix: false,
     force: false,
     help: false,
@@ -72,7 +76,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
     } else if (arg.startsWith("--html=")) {
       parsed.html = arg.slice("--html=".length);
       if (!parsed.html) throw new UsageError("--html needs a file path (use - for stdout)");
-    } else if (arg === "--fix") parsed.fix = true;
+    } else if (arg === "--detect") parsed.detect = true;
+    else if (arg === "--fix") parsed.fix = true;
     else if (arg === "--force") parsed.force = true;
     else if (arg === "-h" || arg === "--help") parsed.help = true;
     else if (arg === "-v" || arg === "--version") parsed.version = true;
@@ -82,6 +87,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
   }
   if (parsed.force && !parsed.fix) throw new UsageError("--force only makes sense together with --fix");
   if (parsed.json && parsed.html !== null) throw new UsageError("--json and --html cannot be combined");
+  if (parsed.detect && parsed.fix) throw new UsageError("--detect and --fix cannot be combined (detect only reports)");
+  if (parsed.detect && parsed.html !== null) throw new UsageError("--detect and --html cannot be combined");
   return parsed;
 }
 
@@ -265,6 +272,12 @@ export async function main(argv: string[], io: CliIO): Promise<number> {
         return 2;
       }
       io.stdout(`utf8doctor: wrote ${args.html}\n`);
+    }
+  } else if (args.detect) {
+    if (args.json) {
+      io.stdout(`${JSON.stringify({ file: analysis.file, encoding: analysis.encoding, confidence: analysis.confidence }, null, 2)}\n`);
+    } else {
+      io.stdout(`${analysis.file}: ${analysis.encoding} (${analysis.confidence})\n`);
     }
   } else if (args.json) {
     io.stdout(`${JSON.stringify({ ...analysis, fix }, null, 2)}\n`);
