@@ -2,8 +2,10 @@ import type { Analysis } from "./encoding.ts";
 import {
   analyzeFile,
   decodeForFix,
+  formatBytes,
   repairMojibake,
 } from "./encoding.ts";
+import { renderHtml } from "./html.ts";
 
 export interface CliIO {
   readFile(path: string): Uint8Array;
@@ -16,6 +18,7 @@ export interface CliIO {
 export interface ParsedArgs {
   file: string | null;
   json: boolean;
+  html: string | null;
   fix: boolean;
   force: boolean;
   help: boolean;
@@ -25,13 +28,14 @@ export interface ParsedArgs {
 export const HELP = `utf8doctor - find out why text is garbled, and fix it safely
 
 Usage:
-  utf8doctor <file> [--fix] [--force] [--json]
+  utf8doctor <file> [--fix] [--force] [--json | --html <report.html>]
 
 Options:
   --fix      Write a UTF-8 copy next to the input as <file>.fixed.
              The original file is never modified.
   --force    With --fix, overwrite an existing <file>.fixed.
   --json     Print a machine-readable report.
+  --html <file>  Write a self-contained HTML report instead. Use - for stdout.
   -h, --help Show this help.
   -v, --version  Show the version.
 
@@ -43,7 +47,7 @@ What it detects:
 Exit codes:
   0  clean UTF-8 text, or --fix completed
   1  problems found (without --fix), or the fix could not be written
-  2  invalid usage
+  2  invalid usage, or the report could not be written
 `;
 
 export const VERSION = "0.1.0";
@@ -52,14 +56,23 @@ export function parseArgs(argv: string[]): ParsedArgs {
   const parsed: ParsedArgs = {
     file: null,
     json: false,
+    html: null,
     fix: false,
     force: false,
     help: false,
     version: false,
   };
-  for (const arg of argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
     if (arg === "--json") parsed.json = true;
-    else if (arg === "--fix") parsed.fix = true;
+    else if (arg === "--html") {
+      const value = argv[++i];
+      if (!value) throw new UsageError("--html needs a file path (use - for stdout)");
+      parsed.html = value;
+    } else if (arg.startsWith("--html=")) {
+      parsed.html = arg.slice("--html=".length);
+      if (!parsed.html) throw new UsageError("--html needs a file path (use - for stdout)");
+    } else if (arg === "--fix") parsed.fix = true;
     else if (arg === "--force") parsed.force = true;
     else if (arg === "-h" || arg === "--help") parsed.help = true;
     else if (arg === "-v" || arg === "--version") parsed.version = true;
@@ -68,22 +81,11 @@ export function parseArgs(argv: string[]): ParsedArgs {
     else throw new UsageError(`only one file can be inspected at a time (got "${parsed.file}" and "${arg}")`);
   }
   if (parsed.force && !parsed.fix) throw new UsageError("--force only makes sense together with --fix");
+  if (parsed.json && parsed.html !== null) throw new UsageError("--json and --html cannot be combined");
   return parsed;
 }
 
 export class UsageError extends Error {}
-
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = n / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(1)} ${units[unit]}`;
-}
 
 export interface FixResult {
   requested: boolean;
@@ -250,7 +252,21 @@ export async function main(argv: string[], io: CliIO): Promise<number> {
     }
   }
 
-  if (args.json) {
+  if (args.html !== null) {
+    const document = renderHtml(analysis, fix);
+    if (args.html === "-") {
+      io.stdout(document);
+    } else {
+      try {
+        io.writeFile(args.html, new TextEncoder().encode(document));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        io.stderr(`utf8doctor: cannot write ${args.html}: ${message}`);
+        return 2;
+      }
+      io.stdout(`utf8doctor: wrote ${args.html}\n`);
+    }
+  } else if (args.json) {
     io.stdout(`${JSON.stringify({ ...analysis, fix }, null, 2)}\n`);
   } else {
     io.stdout(`${renderText(analysis, fix)}\n`);

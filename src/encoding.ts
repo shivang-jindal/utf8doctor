@@ -82,6 +82,19 @@ const MAX_INVALID_OFFSETS = 50;
 const MAX_MOJIBAKE_LINES = 20;
 const SAMPLE_WIDTH = 160;
 
+/** Human-readable byte count: "512 B", "1.5 KB", ... */
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = n / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(1)} ${units[unit]}`;
+}
+
 /** Code points that windows-1252 defines in 0x80-0x9F, mapped to their byte. */
 const CP1252_SPECIALS = new Map<number, number>([
   [0x20ac, 0x80], [0x201a, 0x82], [0x0192, 0x83], [0x201e, 0x84],

@@ -179,3 +179,68 @@ test("cli rejects two positional files", async () => {
   assert.equal(await main(["a.txt", "b.txt"], io), 2);
   assert.match(err.join(""), /only one file/);
 });
+
+test("cli --html writes a self-contained report and keeps the exit code", async () => {
+  const { io, writes, out } = fakeIO({ "a.txt": utf8("cafÃ©") });
+  const code = await main(["a.txt", "--html", "report.html"], io);
+  assert.equal(code, 1);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0]!.path, "report.html");
+  const html = new TextDecoder().decode(writes[0]!.data);
+  assert.match(html, /<!doctype html>/i);
+  assert.match(html, /a\.txt/);
+  assert.match(html, /utf-8/);
+  assert.match(html, /Mojibake lines/);
+  assert.match(html, /<style>/);
+  assert.ok(!html.includes("<link"));
+  assert.match(out.join(""), /wrote report\.html/);
+});
+
+test("cli --html - prints the report to stdout", async () => {
+  const { io, out } = fakeIO({ "a.txt": utf8("clean") });
+  assert.equal(await main(["a.txt", "--html", "-"], io), 0);
+  assert.match(out.join(""), /<!doctype html>/i);
+  assert.match(out.join(""), /No problems found/);
+});
+
+test("cli --html escapes text taken from the file", async () => {
+  const { io, writes } = fakeIO({ "a.txt": utf8("cafÃ© <script>alert(1)</script>") });
+  await main(["a.txt", "--html", "r.html"], io);
+  const html = new TextDecoder().decode(writes[0]!.data);
+  assert.ok(!html.includes("<script>alert(1)</script>"));
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+});
+
+test("cli --html includes the fix result", async () => {
+  const { io, writes } = fakeIO({ "a.txt": utf8("cafÃ©") });
+  await main(["a.txt", "--fix", "--html", "r.html"], io);
+  const report = writes.find((write) => write.path === "r.html");
+  assert.ok(report);
+  const html = new TextDecoder().decode(report.data);
+  assert.match(html, /<h2>Fix<\/h2>/);
+  assert.match(html, /a\.txt\.fixed/);
+});
+
+test("cli rejects --json and --html together", async () => {
+  const { io, err } = fakeIO({ "a.txt": utf8("a") });
+  assert.equal(await main(["a.txt", "--json", "--html", "r.html"], io), 2);
+  assert.match(err.join(""), /cannot be combined/);
+});
+
+test("cli rejects --html without a path", async () => {
+  const { io, err } = fakeIO({});
+  assert.equal(await main(["a.txt", "--html"], io), 2);
+  assert.match(err.join(""), /--html needs a file path/);
+});
+
+test("cli exits 2 when the HTML report cannot be written", async () => {
+  const fake = fakeIO({ "a.txt": utf8("hi") });
+  const io: CliIO = {
+    ...fake.io,
+    writeFile: () => {
+      throw new Error("disk full");
+    },
+  };
+  assert.equal(await main(["a.txt", "--html", "r.html"], io), 2);
+  assert.match(fake.err.join(""), /cannot write r\.html: disk full/);
+});

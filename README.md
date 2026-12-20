@@ -59,6 +59,13 @@ Overwrite an older `notes.txt.fixed`:
 node src/cli.ts notes.txt --fix --force
 ```
 
+Write a shareable HTML report (self-contained, no external assets):
+
+```sh
+node src/cli.ts notes.txt --html report.html
+node src/cli.ts notes.txt --html -        # to stdout
+```
+
 ### Options
 
 | Option | Meaning |
@@ -66,6 +73,7 @@ node src/cli.ts notes.txt --fix --force
 | `--fix` | Write a UTF-8 copy to `<file>.fixed`. The original is never modified. |
 | `--force` | With `--fix`, overwrite an existing `<file>.fixed`. |
 | `--json` | Print JSON instead of text. |
+| `--html <file>` | Write a standalone HTML report (problems, mojibake lines, invalid byte offsets, notes, fix result). `-` prints it to stdout. Cannot be combined with `--json`. |
 | `-h`, `--help` | Show help. |
 | `-v`, `--version` | Show the version. |
 
@@ -93,7 +101,7 @@ The input file is never written to. If nothing would change, no file is written.
 | --- | --- |
 | `0` | Clean UTF-8 text, or `--fix` completed |
 | `1` | Problems found (without `--fix`), or the fix could not be written |
-| `2` | Invalid usage |
+| `2` | Invalid usage, or the report could not be written |
 
 ## Limits
 
@@ -117,6 +125,7 @@ The test suite uses `node:test` with an in-memory filesystem, so it needs no net
 
 ```
 src/encoding.ts   detection, UTF-8 validation, mojibake detection and repair
+src/html.ts       standalone HTML report
 src/main.ts       argument parsing, report rendering, --fix planning, injectable IO
 src/cli.ts        the executable entry point
 test/             node:test suites for the pure core and the CLI
